@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BusinessSettings, DEFAULT_BUSINESS_SETTINGS } from '../types/business';
 import { CheckCircle, Upload } from 'lucide-react';
 
@@ -31,10 +31,11 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({ onComplete }) =>
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  // Double-clicking any field fills every empty field with its placeholder example.
-  const fillExamples = (e: React.MouseEvent<HTMLFormElement>) => {
-    if (!(e.target instanceof HTMLInputElement) || !e.target.name) return;
-    const inputs = e.currentTarget.querySelectorAll<HTMLInputElement>('input[name]');
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Fills every empty field with the example value shown in it
+  const fillExamples = () => {
+    const inputs = formRef.current?.querySelectorAll<HTMLInputElement>('input[name]') ?? [];
     const examples = Array.from(inputs, input => ({
       name: input.name as keyof BusinessSettings,
       value: input.placeholder.replace(/^e\.g\. /, '')
@@ -44,6 +45,28 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({ onComplete }) =>
       return { ...prev, ...Object.fromEntries(filled.map(({ name, value }) => [name, value])) };
     });
   };
+
+  // Pressing Enter twice also fills the examples. Once the required fields have values,
+  // a single Enter saves as usual.
+  const lastEnter = useRef(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.target instanceof HTMLButtonElement) return;
+      const form = formRef.current;
+      if (!form || form.checkValidity()) return;
+
+      e.preventDefault(); // no "Please fill out this field" bubble between the two presses
+      if (e.repeat) return; // a held key is not two presses
+      if (e.timeStamp - lastEnter.current < 1000) {
+        lastEnter.current = 0;
+        fillExamples();
+      } else {
+        lastEnter.current = e.timeStamp;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleLogoUpload =(e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -114,7 +137,11 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({ onComplete }) =>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} onDoubleClick={fillExamples} className="mt-5 space-y-4">
+          <form
+            ref={formRef}
+            onSubmit={handleSubmit}
+            onDoubleClick={e => { if (e.target instanceof HTMLInputElement && e.target.name) fillExamples(); }}
+            className="mt-5 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wide">
                 Shop Name *
