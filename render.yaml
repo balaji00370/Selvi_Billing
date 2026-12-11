@@ -1,0 +1,19 @@
+# Render Blueprint: the app is a static site, so there is no server to run
+services:
+  - type: web
+    name: selvi-ebilling
+    runtime: static
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    headers:
+      # Browsers must always check for a new version of the offline app
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
