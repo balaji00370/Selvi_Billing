@@ -46,22 +46,22 @@ export const FirstTimeSetup: React.FC<FirstTimeSetupProps> = ({ onComplete }) =>
     });
   };
 
-  // Pressing Enter twice also fills the examples. Once the required fields have values,
-  // a single Enter saves as usual.
-  const lastEnter = useRef(0);
+  // Pressing the space bar twice also fills the examples, with or without a field selected
+  const lastSpace = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.target instanceof HTMLButtonElement) return;
-      const form = formRef.current;
-      if (!form || form.checkValidity()) return;
-
-      e.preventDefault(); // no "Please fill out this field" bubble between the two presses
-      if (e.repeat) return; // a held key is not two presses
-      if (e.timeStamp - lastEnter.current < 1000) {
-        lastEnter.current = 0;
+      if (e.key !== ' ') {
+        lastSpace.current = 0; // two spaces must follow each other, not sit between words
+        return;
+      }
+      if (e.target instanceof HTMLButtonElement || e.repeat) return;
+      if (lastSpace.current && e.timeStamp - lastSpace.current < 1000) {
+        e.preventDefault();
+        lastSpace.current = 0;
         fillExamples();
       } else {
-        lastEnter.current = e.timeStamp;
+        lastSpace.current = e.timeStamp;
+        if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); // no page scroll
       }
     };
     window.addEventListener('keydown', onKey);
